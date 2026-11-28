@@ -11,40 +11,65 @@
 \graphicspath{{../figures/}}
 \hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue,citecolor=blue}
 
-\title{Annotated and Executable Model: Replace with Your Project Title}
+\title{Vision Transformer: Tiny ViT on CIFAR-10}
 
-\author{%
-  Student One (Irma Modzgvrishvili - A20597307) \\
+\author{
+  Irma Modzgvrishvili - A20597307 \\
   Illinois Institute of Technology
   \And
-  Student Two (Jungwoo Hwang- A20478312) \\
+  Jungwoo Hwang- A20478312 \\
   Illinois Institute of Technology
-  % Add a third or fourth author if applicable.
 }
+
+\makeatletter
+\renewcommand{\fnum@figure}{\textbf{\figurename~\thefigure}}
+\renewcommand{\fnum@table}{\textbf{\tablename~\thetable}}
+\makeatother
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-We implement a small Vision Transformer (ViT)~\citep{dosovitskiy2021image} for CIFAR-10 with about 1.2 million parameters. We train it from scratch and check the implementation with 49 automated tests. We also study how patch tokens receive gradients through self-attention. We compare $4\times4$ and $8\times8$ patches using three seeds per setting. Test accuracy is $78.58\pm0.25\%$ and $69.67\pm0.06\%$, respectively (mean and standard deviation). Larger patches use about one quarter of the forward FLOPs and less training memory, but total training time is similar. Our study tests the ViT mechanism at a small scale, not its large-scale pre-training claims.
-
+The project aims to implement a small Vision Transformer (ViT)~\citep{dosovitskiy2021image} 
+with approximately 1.2 million parameters for image classification on CIFAR-10 dataset. 
+The model is trained from scratch and verified through 49 automated tests, with an analysis
+of how patch tokens receive gradients through self-attention. To investigate the effects of
+different patch size on the model we compare $4\times4$ and $8\times8$ patches using three 
+seeds per setting. The model accomplished $78.58\pm0.25\%$ and $69.67\pm0.06\%$ test accuracy 
+respectively (mean and standard deviation). Larger patches use about one quarter of the forward 
+FLOPs and less training memory, while total training time remain similar. Our study focus on
+the mechanisms of ViT at a small scale rather than evaluating the large scale training claims
+of the original paper.
 \end{abstract}
 
 \section{Problem, background, and claim map}
 
-Image classification assigns a label to an image. CNNs such as ResNet~\citep{he2016deep} use shared filters to process local image regions. These built-in assumptions help CNNs learn from less data. The Transformer~\citep{vaswani2017attention} instead uses self-attention to exchange information between tokens. Earlier work also studied attention on image patches~\citep{cordonnier2020relationship}.
+Image classification is a task in computer vision that assigns a label to an image. Convolutional
+Neural Netwroks(CNNs), such as ResNet~\citep{he2016deep}, use shared filters to process local 
+image regions. These built-in assumptions help CNNs learn effectively from relatively small data.
+However, due to the local receptive fields, CNNs require multiple layers to expand their receptive
+fields to capture the long-range spatial dependencies. In contrst, the Transformer~\citep{vaswani2017attention} 
+instead uses self-attention to allow each token to directly exchange information. This enables 
+the model to capture the global spatial dependencies without expanding long layers. Earlier 
+work also studied attention on image patches~\citep{cordonnier2020relationship}.
 
-ViT~\citep{dosovitskiy2021image} divides an image into patches, projects each patch into a token, and adds a learnable class token and positional embeddings. A Transformer encoder processes the sequence, and the class token is used for classification. The paper reports that large-scale pre-training allows ViT to match or outperform strong CNNs, while training with less data can be less effective.
+ViT~\citep{dosovitskiy2021image} applies the transformer architecture form NLP to image classification
+by dividing an image into patches, projecting each patch into a token embedding, and adds a 
+learnable class token and positional embeddings. A Transformer encoder processes the sequence, 
+and the class token is used for final classification. The original paper reports that large-scale
+pre-training allows ViT to match or outperform strong CNNs, while training with less data can 
+be less effective.
 
 \paragraph{Our question and claim map.}
-Due to our limited computational resources, we cannot evaluate the 
-large-scale pre-training claim of the original paper. Instead, our goal 
-is to understand whether the patch-token mechanism works on a smaller 
-scale when ViT is trained from scratch on CIFAR-10. We also want to 
-understand how changing the patch size, and therefore the number of 
-tokens, affects model accuracy and computational cost.
+Due to our limited computational resources, we focus on implementing and evaluating ViT
+at a small scale rather than reproducing the large-scale pre-training claim of the original 
+paper. Our goal is to understand whether the patch-token mechanism works on a smaller 
+scale when ViT is trained from scratch on CIFAR-10. We then explore how changing patch sizes, '
+and therefore the number of tokens, affects model accuracy and computational cost.
 
-The full claim map is in Appendix~\ref{app:claimmap}. We directly test the patch-token mechanism and compare patch sizes; CNN comparisons and pre-training are outside our experimental scope.
+The full claim map is in Appendix~\ref{app:claimmap}. We directly test the patch-token 
+mechanism and compare patch sizes; CNN comparisons and pre-training are outside our 
+experimental scope.
 
 
 
@@ -66,22 +91,32 @@ our team based on our implementation and experimental results.
 
 \paragraph{Notation.}
 We use the following notation throughout this report:
-$N$ is the batch size, $C{=}3$ is the number of colour channels,
-$H{=}W{=}32$ is the image height and width, $p$ is the patch size,
-$P{=}(H/p)^2$ is the number of patches, and $T{=}P{+}1$ is the
-total number of tokens, including the class token.
-$D$ is the embedding size, $h$ is the number of attention heads,
-$d_h{=}D/h$ is the size of each head, $M{=}4D$ is the hidden size
-of the MLP, $L$ is the number of Transformer blocks, and $K$ is
-the number of patches kept after patch dropout.
+$N$ denote the batch size, $C$ the number of input channels, and
+$H$, $W$ the image height and width, respectively. 
+Using $p$ as the patch size, $P{=}(H/p)(W/p)$ is the number of patches, and 
+$T{=}P{+}1$ is the total number of tokens, , including the 
+class token (CLS). We denote $D$ the embedding dimension, $h$ the number of 
+attention heads, $d_h{=}D/h$ the dimension of each head. The hidden dimenstion 
+of the MLP is $M{=}4D$, $L$ the number of Transformer blocks, and $K$ the number 
+of patches kept after patch dropout.
 
-For our baseline model, we use $p{=}4$, which gives $P{=}64$
-and $T{=}65$. The other parameters are $D{=}128$, $h{=}4$,
-$d_h{=}32$, $M{=}512$, and $L{=}6$.
-The total number of trainable parameters is 1{,}205{,}898.
+
+For CIFAR-10, the input image dimensions are $C=3$, RGB, and $H=W=32$. 
+Our baseline model uses a patch size $p=4$, which gives $P=64$ patches and $T=65$ tokens.
+The remaining model configuration is $D=128$, $h=4$, $d_h=32$, $M=512$, and $L=6$.
+The baseline model contains a total of 1{,}205{,}898 trainable parameters.
+
 
 \paragraph{Model components.}
-Figure~\ref{fig:architecture} shows the model in forward order. The patch embedding splits and projects image patches. Token embedding adds the class token and positions. Optional patch dropout removes some patch tokens during training. The encoder uses $L$ pre-norm blocks, each with self-attention, an MLP and residual connections. The MLP uses two linear layers with GELU. Stochastic depth masks residual branches during training. The final LayerNorm and classification head produce ten logits from the class token. The file \texttt{vit.py} connects these modules.
+Figure~\ref{fig:architecture} shows the overall model and forward pass of our model. 
+The patch embedding divides image into non-overlapping patches and projects the flatten
+image patches. Then Token embedding adds a learnable class token and positional embedding.
+Before processed into transformers, optional patch dropout removes some patch tokens 
+during training. The encoder consists of $L$ pre-norm transformer blocks, each with 
+self-attention, an MLP and residual connections. The MLP uses two linear layers with GELU. 
+Stochastic depth masks residual branches during training. After the final LayerNorm, the 
+class token is passed through the classification head to produce ten logits corresponding
+to the CIFAR-10 classes. All these modules are connected in \texttt{vit.py}.
 
 \paragraph{Equations and implementation.}
 We follow the equations from \citet{dosovitskiy2021image},
@@ -282,7 +317,11 @@ Table~\ref{tab:shape-trace} includes the module shapes recorded by \texttt{pytho
 \end{table}
 
 \paragraph{Assumptions.}
-Both image dimensions must be divisible by $p$, and $D$ must be divisible by $h$. Patches follow row-major order, and CLS stays at index 0. The encoder accepts different sequence lengths. With $p=8$, there are 16 patches, 17 tokens, and 192 values per flattened patch. The other model settings stay fixed.
+Both image dimensions must be divisible by the patch size $p$, and the embedding dimenstion 
+$D$ must be divisible by the number of attehtion heads $h$. Patches follow row-major order, 
+and class token stays at index 0. The encoder accepts different sequence lengths. With 
+the patch size $p=8$, there are 16 patches, 17 tokens, and 192 values per flattened patch. 
+The other model settings remain unchanged.
 
 \section{Training mechanism and focused gradient flow}
 
@@ -304,12 +343,27 @@ the model parameters. Our implementation also supports
 label smoothing, but it is disabled in all reported experiments.
 
 \paragraph{Optimization and initialization.}
-We use AdamW~\citep{loshchilov2019decoupled}, a maximum learning rate of $10^{-3}$, weight decay 0.05, batch size 128, and 30 epochs. Biases, LayerNorm parameters, CLS and positional embeddings are excluded from weight decay. The learning rate increases during three warm-up epochs and then follows cosine decay. We clip the global gradient norm to 1.0 and use mixed precision with gradient scaling on GPU.
 
-Linear weights, CLS and positional embeddings use truncated normal initialization (standard deviation 0.02). Biases start at zero and LayerNorm weights at one. The initial loss is expected to be near $\ln 10$.
+We train the model using AdamW optimizer~\citep{loshchilov2019decoupled}, a maximum 
+learning rate of $10^{-3}$ and weight decay 0.05. Both model configurations are trained 
+for 30 epochs with a batch size of 128.
+Biases, LayerNorm parameters, class token, and positional embeddings are excluded from 
+weight decay. The learning rate increases during three warm-up epochs and then follows 
+cosine decay. Global gradient clipping with 1.0 is used for stability and mixed 
+precision is used with gradient scaling on GPU.
+
+For weight initialization linear weights, class token and positional embeddings are 
+initialized using a truncated normal initialization (standard deviation 0.02). 
+Biases are initialized at zero and LayerNorm weights at one. Since CIFAR-10 consists
+of ten classes, the initial cross-entropy loss is expected to be near $\ln10$.
 
 \paragraph{Normalization and regularization.}
-Pre-norm LayerNorm works independently on each token. We use training data augmentation and stochastic depth~\citep{huang2016deep}, with rates from 0 to 0.1 across the blocks. Kept residual outputs are scaled by $1/(1-\text{rate})$. Standard dropout and patch dropout are disabled in the reported experiments.
+Pre-norm LayerNorm is applied independently on each token to improve training stability. 
+To avoid model overfit, data augmentation through random cropping and horizontal flipping 
+and stochastic depth~\citep{huang2016deep} is applied. Stochastic depth rate increases 
+from 0 to 0.1 across the blocks. During training, each residual outputs are scaled by 
+$1/(1-\text{rate})$. Standard dropout and patch dropout are disabled in the reported 
+experiments.
 
 % REVIEW: verify that the class-token-only gradient denotes the direct head contribution; the formulas are preserved from your draft.
 \paragraph{Focused gradient path: how patch tokens learn.}
@@ -333,6 +387,7 @@ The factor $1/N$ comes from the batch mean. We verify this in the logit gradient
 
 The classification head passes the gradient to CLS (see Appendix~\ref{app:headgradient}).
 
+\vspace{\baselineskip}
 \emph{Step 2: Gradient reaches only the class token initially.}
 
 The classification head uses:
@@ -361,6 +416,7 @@ gradient from the class token to other tokens.
 As a result, when the model has no Transformer blocks
 ($L=0$), the gradient of every patch token is exactly zero.
 
+\vspace{\baselineskip}
 \emph{Step 3: Gradient reaches patch tokens through attention.}
 
 For one attention head, the output of the class token is
@@ -431,6 +487,7 @@ In the first model, all patch-token gradients are zero.
 In the second model, the test verifies that all patch
 tokens receive non-zero gradients under the tested conditions.
 
+\vspace{\baselineskip}
 \emph{Step 4: Gradients of shared parameters.}
 
 At the beginning of the model, the token sequence is
@@ -717,21 +774,26 @@ the same seed can differ slightly in the last digits.
 \label{sec:limitations}
 
 \paragraph{What the evidence supports.}
-Our implementation learns at a small scale, matches independent references, passes gradient checks and reaches 78.6\% test accuracy. The patch gradient tests show the role of attention. The patch-size comparison and efficiency results are given in Tables~\ref{tab:results} and~\ref{tab:efficiency}.
+Our results supports that a small scale ViT can be successfully trained from scratch 
+on CIFAR-10, achieving a mean test accuracy of 78.6\%. The implementation is validated 
+through automated tests, The patch gradient tests illustrates how self-attention
+allows gradients to propagate from the class token to patch tokens.
+The comparison of patch size on classification accuracy and efficiency are 
+summarized in Tables~\ref{tab:results} and~\ref{tab:efficiency}.
 
 \paragraph{What it does not support.}
-We do not test the paper's central claim that large-scale pre-training lets
-ViT match or beat CNNs, because we do no pre-training. We also cannot say
-whether ViT is better or worse than a CNN on CIFAR-10, since we trained no
-CNN baseline. Finally, our results concern one dataset, one model size and one training
-schedule, and need not hold elsewhere.
+Our study do not test the paper's central claim that large-scale pre-training lets
+ViT match or beat CNNs, as models are trained from scratch. Moreover, without CNN 
+baseline, we also cannot say whether ViT is better or worse than a CNN on CIFAR-10.
+Finally, our results concern one dataset, one model size and one training
+schedule, and may not generalize to other experimental settings.
 
 \paragraph{Threats to validity.}
 (i)~\emph{Confounded cause.} Changing the patch size changes the number of
 tokens and the compute per image at the same time ($4\times$ FLOPs), and
-also the input size of the patch projection. We therefore cannot say
-whether $p{=}4$ wins because of finer spatial detail, longer sequences, or
-simply more computation per image.
+also the input size of the patch projection. Therefore, we cannot isolate
+the individual contribution of finer spatial detail, longer sequences, or
+simply more computation per image to the higher performance of $p{=}4$ model.
 (ii)~\emph{Few seeds.} Three seeds are enough to see that the effect is
 large and consistent, but too few for a precise confidence interval.
 (iii)~\emph{Untuned settings.} Both configurations share one set of
@@ -760,7 +822,13 @@ Both members selected the paper, planned the ablation, divided the work and revi
 
 \section{Assistance and generative-AI disclosure}
 
-Name every external tool or person, its purpose, the affected parts, and what the team independently verified or changed. If none, state ``None.'' Follow the course policy; do not use AI to produce prohibited core work or fabricate evidence.
+\begin{itemize}
+    \item \textbf{Jungwoo Hwang}
+    \begin{itemize}
+        \item ChatGPT: For pytorch/latex syntax, Grammar verifications,
+        model training and saving results, ablataion, plots and saving results.
+    \end{itemize}
+\end{itemize}
 
 \clearpage
 \bibliographystyle{plainnat}
