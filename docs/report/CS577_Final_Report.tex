@@ -6,8 +6,9 @@
 
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
-\usepackage{amsmath,amssymb,amsfonts,bm,booktabs,graphicx,hyperref,microtype,nicefrac,url,xcolor}
-\usepackage{graphicx}
+\usepackage{amsmath,amssymb,amsfonts,bm,booktabs,graphicx,microtype,nicefrac,url,xcolor}
+\usepackage{float}
+\usepackage{hyperref}
 \graphicspath{{../figures/}}
 \hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue,citecolor=blue}
 
@@ -28,129 +29,82 @@
 
 \begin{document}
 \maketitle
+\raggedbottom
 
 \begin{abstract}
-The project aims to implement a small Vision Transformer (ViT)~\citep{dosovitskiy2021image} 
-with approximately 1.2 million parameters for image classification on CIFAR-10 dataset. 
-The model is trained from scratch and verified through 49 automated tests, with an analysis
-of how patch tokens receive gradients through self-attention. To investigate the effects of
-different patch size on the model we compare $4\times4$ and $8\times8$ patches using three 
-seeds per setting. The model accomplished $78.58\pm0.25\%$ and $69.67\pm0.06\%$ test accuracy 
-respectively (mean and standard deviation). Larger patches use about one quarter of the forward 
-FLOPs and less training memory, while total training time remain similar. Our study focus on
-the mechanisms of ViT at a small scale rather than evaluating the large scale training claims
-of the original paper.
+We implement a small Vision Transformer (ViT)~\citep{dosovitskiy2021image}
+with about 1.2 million parameters for CIFAR-10 image classification. We train
+from scratch, use 49 automated tests, and examine how patch tokens receive
+gradients through self-attention. We compare $4\times4$ and $8\times8$ patches
+using three seeds per setting. Test accuracy is $78.58\pm0.25\%$ and
+$69.67\pm0.06\%$, respectively (mean and standard deviation). Larger patches
+use about one quarter of the forward FLOPs and less training memory, while
+total training time is similar. We study ViT mechanisms at a small scale,
+not the large-scale pre-training claims of the original paper.
+
 \end{abstract}
 
 \section{Problem, background, and claim map}
 
-Image classification is a task in computer vision that assigns a label to an image. Convolutional
-Neural Netwroks(CNNs), such as ResNet~\citep{he2016deep}, use shared filters to process local 
-image regions. These built-in assumptions help CNNs learn effectively from relatively small data.
-However, due to the local receptive fields, CNNs require multiple layers to expand their receptive
-fields to capture the long-range spatial dependencies. In contrst, the Transformer~\citep{vaswani2017attention} 
-instead uses self-attention to allow each token to directly exchange information. This enables 
-the model to capture the global spatial dependencies without expanding long layers. Earlier 
-work also studied attention on image patches~\citep{cordonnier2020relationship}.
+Image classification assigns a label to an image. CNNs, such as
+ResNet~\citep{he2016deep}, use shared filters over local image regions.
+These built-in assumptions help CNNs learn from relatively small datasets,
+but multiple layers are needed to expand the receptive field. In contrast,
+Transformers~\citep{vaswani2017attention} use self-attention to exchange
+information directly between tokens. Earlier work also studied attention on
+image patches~\citep{cordonnier2020relationship}.
 
-ViT~\citep{dosovitskiy2021image} applies the transformer architecture form NLP to image classification
-by dividing an image into patches, projecting each patch into a token embedding, and adds a 
-learnable class token and positional embeddings. A Transformer encoder processes the sequence, 
-and the class token is used for final classification. The original paper reports that large-scale
-pre-training allows ViT to match or outperform strong CNNs, while training with less data can 
-be less effective.
+ViT~\citep{dosovitskiy2021image} applies the Transformer architecture from NLP
+to images by turning patches into tokens and using a class token for
+classification. The paper reports that large-scale pre-training allows ViT
+to match or outperform strong CNNs, while training with less data can be
+less effective.
 
 \paragraph{Our question and claim map.}
-Due to our limited computational resources, we focus on implementing and evaluating ViT
-at a small scale rather than reproducing the large-scale pre-training claim of the original 
-paper. Our goal is to understand whether the patch-token mechanism works on a smaller 
-scale when ViT is trained from scratch on CIFAR-10. We then explore how changing patch sizes, '
-and therefore the number of tokens, affects model accuracy and computational cost.
-
-The full claim map is in Appendix~\ref{app:claimmap}. We directly test the patch-token 
-mechanism and compare patch sizes; CNN comparisons and pre-training are outside our 
-experimental scope.
-
-
+With limited compute, we study ViT trained from scratch on CIFAR-10.
+We directly test the patch-token mechanism (including linear projection
+equivalence to Conv2d), gradient flow, and the effect of patch size on
+accuracy and computational cost. Large-scale pre-training and comparisons
+with CNNs are explained but not tested.
 
 \paragraph{External assets and attribution.}
-
-We use the CIFAR-10 dataset~\citep{krizhevsky2009learning}, 
-downloaded through torchvision, and the 
-PyTorch~\citep{paszke2019pytorch} framework. In addition to the 
-ViT architecture~\citep{dosovitskiy2021image}, our implementation 
-uses the AdamW optimizer~\citep{loshchilov2019decoupled}, 
-stochastic depth~\citep{huang2016deep}, and patch 
-dropout~\citep{liu2023patchdropout}.
-
-All architecture diagrams, figures, and tables were created by 
-our team based on our implementation and experimental results.
+We use CIFAR-10~\citep{krizhevsky2009learning} through torchvision,
+PyTorch~\citep{paszke2019pytorch}, AdamW~\citep{loshchilov2019decoupled},
+stochastic depth~\citep{huang2016deep}, and optional patch
+dropout~\citep{liu2023patchdropout}. Our team created the diagrams, figures,
+and tables from our implementation and results.
 
 \section{Architecture and shape trace}
 \label{sec:architecture}
 
 \paragraph{Notation.}
-We use the following notation throughout this report:
-$N$ denote the batch size, $C$ the number of input channels, and
-$H$, $W$ the image height and width, respectively. 
-Using $p$ as the patch size, $P{=}(H/p)(W/p)$ is the number of patches, and 
-$T{=}P{+}1$ is the total number of tokens, , including the 
-class token (CLS). We denote $D$ the embedding dimension, $h$ the number of 
-attention heads, $d_h{=}D/h$ the dimension of each head. The hidden dimenstion 
-of the MLP is $M{=}4D$, $L$ the number of Transformer blocks, and $K$ the number 
-of patches kept after patch dropout.
-
-
-For CIFAR-10, the input image dimensions are $C=3$, RGB, and $H=W=32$. 
-Our baseline model uses a patch size $p=4$, which gives $P=64$ patches and $T=65$ tokens.
-The remaining model configuration is $D=128$, $h=4$, $d_h=32$, $M=512$, and $L=6$.
-The baseline model contains a total of 1{,}205{,}898 trainable parameters.
-
+$N$ is batch size; $C$ is input channels; $H,W$ are image height and width;
+$p$ is patch size; $P=(H/p)(W/p)$ is patch count; $T=P+1$ includes CLS;
+$D$ is embedding dimension; $h$ is head count; $d_h=D/h$ is head dimension;
+$M=4D$ is MLP hidden size; $L$ is block count; and $K$ is the number of
+patches kept after patch dropout. For CIFAR-10, $C=3$ and $H=W=32$.
+Our baseline uses $p=4$, $P=64$, $T=65$, $D=128$, $h=4$, $d_h=32$,
+$M=512$, $L=6$, and 1,205,898 trainable parameters.
 
 \paragraph{Model components.}
-Figure~\ref{fig:architecture} shows the overall model and forward pass of our model. 
-The patch embedding divides image into non-overlapping patches and projects the flatten
-image patches. Then Token embedding adds a learnable class token and positional embedding.
-Before processed into transformers, optional patch dropout removes some patch tokens 
-during training. The encoder consists of $L$ pre-norm transformer blocks, each with 
-self-attention, an MLP and residual connections. The MLP uses two linear layers with GELU. 
-Stochastic depth masks residual branches during training. After the final LayerNorm, the 
-class token is passed through the classification head to produce ten logits corresponding
-to the CIFAR-10 classes. All these modules are connected in \texttt{vit.py}.
-
-\paragraph{Equations and implementation.}
-We follow the equations from \citet{dosovitskiy2021image},
-where $\mathbf{x}_p^i$ represents the $i$-th flattened
-image patch.
-
-\begin{align}
-\mathbf{z}_0 &= [\mathbf{x}_{\text{class}};\,
-  \mathbf{x}_p^1\mathbf{E};\,\dots;\,\mathbf{x}_p^P\mathbf{E}]
-  + \mathbf{E}_{pos},
-  \quad \mathbf{E}\in\mathbb{R}^{(p^2C)\times D},\;
-  \mathbf{E}_{pos}\in\mathbb{R}^{T\times D}
-  \label{eq:embed}\\
-\mathbf{z}'_\ell &= \mathrm{MSA}(\mathrm{LN}(\mathbf{z}_{\ell-1}))
-  + \mathbf{z}_{\ell-1}, \qquad \ell=1,\dots,L
-  \label{eq:msa}\\
-\mathbf{z}_\ell &= \mathrm{MLP}(\mathrm{LN}(\mathbf{z}'_\ell))
-  + \mathbf{z}'_\ell, \qquad \ell=1,\dots,L
-  \label{eq:mlp}\\
-\mathbf{y} &= \mathrm{LN}(\mathbf{z}_L^0)
-  \label{eq:head}
-\end{align}
-
-Equation~\ref{eq:embed} corresponds to \texttt{patch\_embedding.py} and \texttt{token\_embedding.py}. Equations~\ref{eq:msa}--\ref{eq:mlp} correspond to \texttt{attention.py}, \texttt{mlp.py}, and \texttt{encoder.py}. The final LayerNorm operates on each token independently, so applying it before selecting CLS gives the same result as Eq.~\ref{eq:head}. The linear head produces ten logits. Our implementation also uses stochastic depth on residual branches and supports optional patch dropout. The equations above describe the original paper's mechanism.
+Figure~\ref{fig:architecture} shows the forward pass. Patch embedding
+projects flattened non-overlapping patches. Token embedding adds a
+learnable class token and positional embeddings. Optional patch dropout
+removes patch tokens during training. The encoder has $L$ pre-norm blocks
+with self-attention, an MLP (two linear layers with GELU), residual
+connections, and stochastic depth. After final LayerNorm, the classification
+head uses CLS to produce ten logits. The modules are connected in
+\texttt{vit.py}.
 
 \newcommand{\archbox}[2]{%
   \fcolorbox{#1!60}{#1!6}{%
-    \parbox[c][1.6cm][c]{0.18\linewidth}{%
+    \parbox[c][1.35cm][c]{0.18\linewidth}{%
       \centering\scriptsize #2%
     }%
   }%
 }
 
-\begin{figure}[t]
+\begin{figure}[H]
 \centering
 
 \setlength{\fboxrule}{0.4pt}
@@ -182,7 +136,7 @@ Equation~\ref{eq:embed} corresponds to \texttt{patch\_embedding.py} and \texttt{
   {\tiny\texttt{patch\_dropout.py}}
 }
 
-\par\vspace{2pt}
+\par
 
 % Connection between rows
 \noindent
@@ -190,7 +144,7 @@ Equation~\ref{eq:embed} corresponds to \texttt{patch\_embedding.py} and \texttt{
   \makebox[0.22\linewidth][c]{$\downarrow$}%
 }
 
-\par\vspace{2pt}
+\par
 
 % Second row
 \archbox{violet}{
@@ -218,21 +172,47 @@ Equation~\ref{eq:embed} corresponds to \texttt{patch\_embedding.py} and \texttt{
   {\tiny\texttt{encoder.py}}
 }
 
-\caption{Architecture of our ViT model.
-The first row is read from left to right and the second
-row from right to left. Each Transformer block contains
-multi-head self-attention, MLP, and stochastic depth,
-implemented in \texttt{attention.py}, \texttt{mlp.py},
-and \texttt{stochastic\_depth.py}.
-For the baseline model, $P{=}64$, $T{=}65$,
-$D{=}128$, and $L{=}6$.}
+\caption{ViT forward pass (first row left to right, second row right to
+left). Attention, MLP and stochastic depth are in \texttt{attention.py},
+\texttt{mlp.py}, and \texttt{stochastic\_depth.py}.}
+
 \label{fig:architecture}
 \end{figure}
+
+\paragraph{Equations and implementation.}
+We follow the equations from \citet{dosovitskiy2021image},
+where $\mathbf{x}_p^i$ represents the $i$-th flattened
+image patch.
+
+\begin{align}
+\mathbf{z}_0 &= [\mathbf{x}_{\text{class}};\,
+  \mathbf{x}_p^1\mathbf{E};\,\dots;\,\mathbf{x}_p^P\mathbf{E}]
+  + \mathbf{E}_{pos},
+  \quad \mathbf{E}\in\mathbb{R}^{(p^2C)\times D},\;
+  \mathbf{E}_{pos}\in\mathbb{R}^{T\times D}
+  \label{eq:embed}\\
+\mathbf{z}'_\ell &= \mathrm{MSA}(\mathrm{LN}(\mathbf{z}_{\ell-1}))
+  + \mathbf{z}_{\ell-1}, \qquad \ell=1,\dots,L
+  \label{eq:msa}\\
+\mathbf{z}_\ell &= \mathrm{MLP}(\mathrm{LN}(\mathbf{z}'_\ell))
+  + \mathbf{z}'_\ell, \qquad \ell=1,\dots,L
+  \label{eq:mlp}\\
+\mathbf{y} &= \mathrm{LN}(\mathbf{z}_L^0)
+  \label{eq:head}
+\end{align}
+
+Equation~\ref{eq:embed} corresponds to the files
+\texttt{patch\_embedding.py} and \texttt{token\_embedding.py}.
+Equations~\ref{eq:msa}--\ref{eq:mlp} correspond to
+\texttt{attention.py}, \texttt{mlp.py}, and \texttt{encoder.py}. LayerNorm
+acts independently on each token, so selecting CLS after it is equivalent
+to Eq.~\ref{eq:head}. These equations describe the original mechanism;
+our implementation also supports stochastic depth and patch dropout.
 
 \paragraph{End-to-end shape trace.}
 Table~\ref{tab:shape-trace} includes the module shapes recorded by \texttt{python main.py trace} and the internal shapes of each Transformer block. The unit tests verify the module trace.
 
-\begin{table}[h]
+\begin{table}[H]
   \caption{Tensor shapes throughout the baseline model
   ($p{=}4$, $D{=}128$, $h{=}4$, $L{=}6$).
   Rows marked with $\ast$ represent operations inside
@@ -317,11 +297,9 @@ Table~\ref{tab:shape-trace} includes the module shapes recorded by \texttt{pytho
 \end{table}
 
 \paragraph{Assumptions.}
-Both image dimensions must be divisible by the patch size $p$, and the embedding dimenstion 
-$D$ must be divisible by the number of attehtion heads $h$. Patches follow row-major order, 
-and class token stays at index 0. The encoder accepts different sequence lengths. With 
-the patch size $p=8$, there are 16 patches, 17 tokens, and 192 values per flattened patch. 
-The other model settings remain unchanged.
+$p$ must divide $H,W$, and $h$ must divide $D$. Patches follow row-major
+order; CLS stays at index 0. The encoder accepts different sequence lengths.
+For $p=8$, $P=16$, $T=17$, and each flattened patch has 192 values.
 
 \section{Training mechanism and focused gradient flow}
 
@@ -370,7 +348,6 @@ experiments.
 The head reads only CLS. We trace the gradient back to patch tokens and the shared embeddings.
 
 \emph{Step 1: Gradient from the loss to the logits.}
-
 Taking the derivative of the cross-entropy loss in
 Eq.~\ref{eq:loss} gives:
 
@@ -385,29 +362,24 @@ Eq.~\ref{eq:loss} gives:
 
 The factor $1/N$ comes from the batch mean. We verify this in the logit gradient test.
 
-The classification head passes the gradient to CLS (see Appendix~\ref{app:headgradient}).
+The linear classification head has
+$\mathbf{s}=\mathbf{y}\mathbf{W}^{\top}+\mathbf{b}$,
+$\mathbf{W}\in\mathbb{R}^{10\times D}$.
+Its weight gradient is
+$\partial\mathcal{L}/\partial\mathbf{W}=\mathbf{g}^{\top}\mathbf{y}
+\in\mathbb{R}^{10\times D}$ (summed over the batch).
+The gradient to CLS is
+$\partial\mathcal{L}/\partial\mathbf{y}=\mathbf{g}\mathbf{W}
+\in\mathbb{R}^{N\times D}$.
 
-\vspace{\baselineskip}
 \emph{Step 2: Gradient reaches only the class token initially.}
-
-The classification head uses:
-
-\[
-\mathbf{y} = \mathrm{LN}(\mathbf{z}_L)^0.
-\]
+The classification head uses: $\mathbf{y} = \mathrm{LN}(\mathbf{z}_L)^0.$
 
 Therefore, the gradient with respect to the encoder output
 $\mathbf{z}_L\in\mathbb{R}^{N\times T\times D}$ is initially
 non-zero only at the class-token position, which is index 0.
 
-For all patch-token positions:
-
-\[
-\frac{\partial\mathcal{L}}
-{\partial\mathbf{z}_L[:,t,:]}
-= \mathbf{0},
-\qquad t=1,\dots,P.
-\]
+For all patch-token positions: $\frac{\partial\mathcal{L}} {\partial\mathbf{z}_L[:,t,:]} = \mathbf{0}, \qquad t=1,\dots,P.$
 
 LayerNorm, the MLP, and residual connections process each
 token separately. These operations cannot transfer the
@@ -416,20 +388,14 @@ gradient from the class token to other tokens.
 As a result, when the model has no Transformer blocks
 ($L=0$), the gradient of every patch token is exactly zero.
 
-\vspace{\baselineskip}
 \emph{Step 3: Gradient reaches patch tokens through attention.}
-
 For one attention head, the output of the class token is
-calculated as:
+calculated as follows, where $A_{0j}$ denotes the attention weights:
 
 \[
 \mathbf{o}_0 = \sum_{j=0}^{T-1}
 A_{0j}\mathbf{v}_j,
-\]
-
-where the attention weights are:
-
-\[
+\qquad
 A_{0j} =
 \mathrm{softmax}_j
 \left(
@@ -441,13 +407,7 @@ Here, $\mathbf{q}_0$ is the query of the class token,
 and $\mathbf{k}_j$ and $\mathbf{v}_j$ are the key and
 value vectors of token $j$.
 
-Let the incoming gradient be:
-
-\[
-\boldsymbol{\delta} =
-\frac{\partial\mathcal{L}}{\partial\mathbf{o}_0}
-\in\mathbb{R}^{d_h}.
-\]
+Let the incoming gradient be: $\boldsymbol{\delta} = \frac{\partial\mathcal{L}}{\partial\mathbf{o}_0} \in\mathbb{R}^{d_h}.$
 
 The gradients with respect to the value and key vectors
 from this class-token attention output are:
@@ -487,25 +447,11 @@ In the first model, all patch-token gradients are zero.
 In the second model, the test verifies that all patch
 tokens receive non-zero gradients under the tested conditions.
 
-\vspace{\baselineskip}
 \emph{Step 4: Gradients of shared parameters.}
-
 At the beginning of the model, the token sequence is
-constructed as shown in Eq.~\ref{eq:embed}:
+constructed as shown in Eq.~\ref{eq:embed}.
 
-\[
-\mathbf{z}_0 =
-[\mathbf{x}_{\text{class}};\mathbf{x}_p\mathbf{E}]
-+ \mathbf{E}_{pos}.
-\]
-
-Let the gradient at this stage be:
-
-\[
-\mathbf{G}_0 =
-\frac{\partial\mathcal{L}}{\partial\mathbf{z}_0}
-\in\mathbb{R}^{N\times T\times D}.
-\]
+Let the gradient at this stage be: $\mathbf{G}_0 = \frac{\partial\mathcal{L}}{\partial\mathbf{z}_0} \in\mathbb{R}^{N\times T\times D}.$
 
 The gradient of the positional embeddings is:
 
@@ -547,39 +493,26 @@ The tests in Table~\ref{tab:tests} check gradient flow, numerical gradients and 
 ViT-Base/16 has 86M parameters, 12 blocks, $D=768$ and 12 heads. Our baseline has 1.2M parameters, six blocks, $D=128$ and four heads. We train from scratch on $32\times32$ images instead of using large-scale pre-training.
 
 \paragraph{Data.}
-We use CIFAR-10~\citep{krizhevsky2009learning}: 50{,}000 training and
-10{,}000 test images of size $32\times32$ in 10 classes. We split the
-official training set into 45{,}000 training and 5{,}000 validation images,
-stratified with exactly 500 per class, using a fixed \texttt{split\_seed}
-of 0, so every run uses the same validation set. The test set is used once,
-after the last epoch. Training images are augmented (random crop with
-4-pixel padding, horizontal flip) and all images are normalised with the
-CIFAR-10 channel mean and standard deviation; validation and test images
-are not augmented. For tests and the smoke run, \texttt{data.py} can
-instead create random tensors of the same shape (256 training, 64
-validation, 64 test images), so no download is needed.
+CIFAR-10 has 50,000 training and 10,000 test images ($32\times32$, 10 classes).
+We use a fixed stratified 45,000/5,000 train/validation split (500 validation
+images per class, \texttt{split\_seed}=0). Test data is used once after the
+last epoch. Training uses random cropping (4-pixel padding) and horizontal
+flips; all images use CIFAR-10 channel normalization. Tests and smoke runs
+use synthetic data (256 train, 64 validation, 64 test), without downloads.
 
 \paragraph{Implementation boundaries.}
-Our team implemented the model and pipeline in \texttt{src/}: patch and
-token embedding, multi-head self-attention written by hand (without
-\texttt{nn.MultiheadAttention}), the MLP, stochastic depth, patch dropout,
-the encoder, the head, weight initialisation, data splitting, the training
-loop, evaluation, ablation and profiling. From PyTorch we use only basic
-building blocks (\texttt{nn.Linear}, \texttt{nn.LayerNorm}, GELU, softmax,
-the AdamW optimiser and automatic differentiation), and from torchvision
-only the CIFAR-10 download and image transforms. No code was adapted from
-existing ViT implementations.
-
-\paragraph{Exact run path.}
-The commands and expected outputs are listed in Section~\ref{sec:efficiency}. The Colab notebook runs tests, smoke, sanity, ablation and profiling.
+Our team implemented the model, data split, training, evaluation, ablation
+and profiling in \texttt{src/}. Self-attention is implemented without
+\texttt{nn.MultiheadAttention}. PyTorch provides basic modules, AdamW and
+automatic differentiation; torchvision provides CIFAR-10 and transforms.
+No code was adapted from existing ViT implementations. Exact run commands
+are in Section~\ref{sec:efficiency}.
 
 \paragraph{Correctness and failure tests.}
-Table~\ref{tab:tests} groups our 49 tests by the kind of evidence they
-provide. Each one can fail for a meaningful reason: for example, a
-column-major patch order, a missing final LayerNorm, a wrong attention
-scaling, or a broken gradient path would each fail at least one test.
+Table~\ref{tab:tests} groups 49 tests that can expose incorrect patch order,
+attention scaling, missing LayerNorm or broken gradient flow.
 
-\begin{table}[h]
+\begin{table}[H]
 \caption{Our 49 tests, grouped by kind of evidence. All pass on CPU.}
 \label{tab:tests}
 \centering
@@ -620,44 +553,41 @@ Pipeline and data
 
 
 
-Figure~\ref{fig:overfit} shows the overfit run used by the sanity command:
-the loss starts at 2.35, close to $\ln 10$, and falls to 0.002 after 300
-steps. This is a sanity check, not proof that every part of the model is correct.
+Figure~\ref{fig:overfit} shows the sanity run. It checks that the training
+pipeline can fit a tiny batch, not that every part of the model is correct.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\linewidth]{overfit.pdf}
+\caption{Tiny-batch overfit check (\texttt{python main.py sanity}): on 32
+fixed images, the training loss falls from 2.35 to 0.002 in 300 steps,
+showing that the full forward and backward pipeline can fit data.}
+\label{fig:overfit}
+\end{figure}
 
 \section{Experiments and controlled ablations}
 
 
-\paragraph{Hypothesis.}
-\citet{dosovitskiy2021image} find that models with smaller patches, and
-therefore longer token sequences, are more accurate but more expensive (for
-example, ViT-B/16 outperforms ViT-B/32). We test whether this holds for a
-small ViT trained from scratch on CIFAR-10. Our hypothesis is that
-$4\times4$ patches (65 tokens) give higher test accuracy than $8\times8$
-patches (17 tokens), because each token then covers a smaller image region
-and attention can compare more, finer pieces of the image.
+\paragraph{Hypothesis and controlled setup.}
+The original paper reports better accuracy with smaller patches
+(e.g., ViT-B/16 vs. ViT-B/32). We test whether this holds on CIFAR-10.
+We expect $4\times4$ patches (65 tokens) to beat $8\times8$ patches
+(17 tokens), since smaller patches provide finer image regions.
 
-\paragraph{Baseline and changed factor.}
-The baseline (\texttt{baseline\_p4}) uses $p{=}4$; the ablation
-(\texttt{ablation\_p8}) uses $p{=}8$. Patch size is the only setting that
-differs between the two experiments in \texttt{configs/experiments.json};
-architecture size ($D{=}128$, $h{=}4$, $L{=}6$), optimiser, learning-rate
-schedule, augmentation, number of epochs (30), batch size (128), data split
-and hardware (one NVIDIA L4) are identical. Changing $p$ changes only the
-patch projection ($48\to192$ inputs) and the number of position
-embeddings ($65\to17$), so the two models have almost the same number of
-parameters (1.21M vs.\ 1.22M, 1\% apart). % REVIEW: explain the comparison without claiming token count alone is isolated.
-
+Only patch size differs between the baseline (\texttt{baseline\_p4}) and
+the ablation (\texttt{ablation\_p8}); see \texttt{configs/experiments.json}. Both use
+$D=128$, $h=4$, $L=6$, the same optimizer, schedule, augmentation, 30 epochs,
+batch size 128, split and NVIDIA L4 GPU. Changing patch size changes
+the projection input ($48\to192$) and positional embeddings ($65\to17$),
+so parameter counts differ by about 1\%.
 
 \paragraph{Seeds, metrics and uncertainty.}
-Each configuration is trained with three seeds (0, 1, 2). The seed changes
-weight initialisation, shuffle order and augmentation; the train/validation
-split is the same in every run (\texttt{split\_seed}${}=0$). Our main metric
-is test accuracy on the 10{,}000 CIFAR-10 test images, measured once after
-the last epoch, with no early stopping. We report the mean and standard
-deviation over the three seeds. Because both configurations use the same
-seeds, we also compute the paired difference for each seed.
+We train each configuration with seeds 0, 1, 2 (initialization, shuffling
+and augmentation), using the same validation split. Our metric is test
+accuracy after the final epoch, without early stopping. We report mean,
+standard deviation and paired differences.
 
-\begin{table}[h]
+\begin{table}[H]
   \caption{Patch-size ablation on CIFAR-10. Test accuracy is the mean $\pm$
   standard deviation over 3 seeds (higher is better). Runtime is the mean
   wall-clock time of one 30-epoch training run on one NVIDIA L4.}
@@ -676,16 +606,19 @@ seeds, we also compute the paired difference for each seed.
 \end{table}
 
 \paragraph{Results.}
-Table~\ref{tab:results} supports the hypothesis. With $p{=}4$ the model
-reaches $78.58 \pm 0.25\%$ test accuracy, against $69.67 \pm 0.06\%$ with
-$p{=}8$. The paired difference is 8.73, 8.82 and 9.20 percentage points for
-seeds 0, 1 and 2, so the baseline wins on every seed, and the mean
-difference of 8.92 points is about 35 times larger than its standard
-deviation of 0.25 points. Final validation accuracy shows the same gap
-(78.63\% vs.\ 70.71\%). With only three seeds we do not claim a precise
-confidence interval, but the size and consistency of the effect make it
-very unlikely to be caused by random variation. Both configurations took
-the same wall-clock time, which we examine in Section~\ref{sec:efficiency}.
+Table~\ref{tab:results} supports the hypothesis. The paired improvements
+are 8.73, 8.82 and 9.20 percentage points: the baseline wins for every seed.
+The mean difference (8.92 points) is about 35 times its standard deviation
+(0.25 points). Validation accuracy shows the same gap (78.63\% vs. 70.71\%).
+Three seeds do not give a precise confidence interval. Both configurations
+took almost the same wall-clock time (Section~\ref{sec:efficiency}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.55\linewidth]{ablation_acc.pdf}
+\caption{Test accuracy for patch size 4 and 8 over three seeds.}
+\label{fig:ablation}
+\end{figure}
 
 \section{Basic efficiency profile and reproducibility}
 
@@ -693,27 +626,23 @@ the same wall-clock time, which we examine in Section~\ref{sec:efficiency}.
 \label{sec:efficiency}
 
 \paragraph{Protocol.}
-We profile both configurations with \texttt{python main.py profile}
-(\texttt{src/experiments/profiling.py}) on one NVIDIA L4 GPU on Colab.
-The input is a random tensor of shape $(128, 3, 32, 32)$, so we measure only
-the model and not data loading. We measure two modes: \emph{inference}
-(evaluation mode, no gradients) and \emph{train} (forward pass, backward
-pass and one AdamW step). After 10 untimed warm-up iterations, we run 5
-timed runs of 20 iterations each, call \texttt{torch.cuda.synchronize()}
-before reading \texttt{time.perf\_counter()}, and report the mean and
-standard deviation of milliseconds per batch over the 5 runs. Peak memory
-is \texttt{torch.cuda.max\_memory\_allocated()} after resetting the counter
-for each mode. FLOPs are counted for one forward pass of one image with
-\texttt{torch.utils.flop\_counter.FlopCounterMode}. Profiling runs in
-full float32 precision, while training uses mixed precision.
+\texttt{python main.py profile} (\texttt{src/experiments/profiling.py})
+profiles both models on a Colab NVIDIA L4 with random inputs of shape
+$(128,3,32,32)$, excluding data loading. Inference runs in evaluation mode
+without gradients; training measures forward, backward and AdamW update.
+After 10 warm-up iterations, we time five runs of 20 iterations using
+\texttt{time.perf\_counter()} with CUDA synchronization. We report mean
+and standard deviation in ms/batch. Peak memory uses
+\texttt{torch.cuda.max\_memory\_allocated()} with a reset for each mode.
+\texttt{FlopCounterMode} counts forward FLOPs per image. Profiling uses
+float32, whereas actual training uses mixed precision.
 
 \paragraph{Utilisation proxy.}
-We do not report GPU utilisation: \texttt{nvidia-smi} samples utilisation
-over intervals far longer than our few-millisecond steps, so its readings
-would not be reliable. Instead we report parameter count and FLOPs per
-image as a hardware-independent proxy for the amount of computation.
+\texttt{nvidia-smi} samples over intervals longer than our steps, so GPU
+utilisation is not reliable. We report parameters (Table~\ref{tab:results})
+and FLOPs instead.
 
-\begin{table}[h]
+\begin{table}[H]
   \caption{Efficiency profile on one NVIDIA L4 (batch 128, 10 warm-up
   iterations, mean $\pm$ std over 5 runs of 20 iterations). Lower time and
   memory are better.}
@@ -743,72 +672,66 @@ $1.50\times$ faster in inference and only $1.18\times$ in a training step.
 
 % REVIEW: confirm clean CPU installation and document how to force fresh ablation runs.
 \paragraph{Reproducibility.}
-The environment is Python 3.13.16, PyTorch 2.14.1 with CUDA 13.0,
-torchvision 0.29.1, NumPy 2.4.6, pandas 2.2.3, Matplotlib 3.10.0 and pytest
-8.4.2, pinned in \texttt{requirements.txt}. Training seeds are 0, 1 and 2;
-the 45{,}000/5{,}000 stratified train/validation split always uses
-\texttt{split\_seed}${}=0$; each seed also fixes the shuffle order and the
-data-loader workers through \texttt{src/reproducibility.py}. Every result
-file stores its configuration, seed and software versions. The principal
-result is reproduced with
-\begin{quote}\small
+Tested with Python 3.13.16, PyTorch 2.14.1 (CUDA 13.0), torchvision 0.29.1,
+NumPy 2.4.6, pandas 2.2.3, Matplotlib 3.10.0 and pytest 8.4.2; dependencies
+are pinned in \texttt{requirements.txt}. Seeds 0, 1, 2 and fixed
+\texttt{split\_seed}=0 are set in \texttt{configs/config.py}; the
+data-loader workers are seeded in \texttt{src/reproducibility.py}.
+Each result file stores the configuration, seed and environment.
+
+\noindent\textbf{Repository:}
+\url{https://github.com/IrmaModz/cs577-tiny-vit.git}
+
+\begin{quote}\small\setlength{\parskip}{0pt}
+\begin{minipage}{\linewidth}
+\texttt{git clone https://github.com/IrmaModz/cs577-tiny-vit.git}\\
+\texttt{cd cs577-tiny-vit}\\
 \texttt{pip install -r requirements.txt}\\
 \texttt{pytest -q}\\
 \texttt{python main.py smoke}\\
 \texttt{python main.py sanity}\\
-\texttt{python main.py trace}\\
+\texttt{python main.py trace --experiment baseline\_p4}\\
 \texttt{python main.py ablate}\\
 \texttt{python main.py profile}
+\end{minipage}
 \end{quote}
-which write \texttt{results/ablation/summary.csv} (Table~\ref{tab:results})
-and \texttt{results/profiling/profile.csv} (Table~\ref{tab:efficiency}).
-The notebook \texttt{notebooks/run\_project.ipynb} runs the full sequence
-on Colab: tests, smoke run, sanity check, ablation and profiling.
-\texttt{ablate} is resumable: runs whose result file already exists are
-skipped, so an interrupted Colab session can simply be restarted. Because
-cuDNN runs in its faster, non-deterministic mode, repeated GPU runs with
-the same seed can differ slightly in the last digits.
+Run these commands from the cloned repository root or use
+\texttt{notebooks/run\_project.ipynb} on Colab with GPU enabled.
+The main outputs are \texttt{results/ablation/summary.csv} and
+\texttt{results/profiling/profile.csv}. If Colab disconnects, rerun
+\texttt{ablate}; completed runs are skipped. For changed settings, move
+the old ablation outputs aside before rerunning. For CPU installation,
+follow the README. Non-deterministic cuDNN can cause small differences
+across GPU runs.
 
 \section{Interpretation, limitations, and next experiment}
 
 \label{sec:limitations}
 
 \paragraph{What the evidence supports.}
-Our results supports that a small scale ViT can be successfully trained from scratch 
-on CIFAR-10, achieving a mean test accuracy of 78.6\%. The implementation is validated 
-through automated tests, The patch gradient tests illustrates how self-attention
-allows gradients to propagate from the class token to patch tokens.
-The comparison of patch size on classification accuracy and efficiency are 
-summarized in Tables~\ref{tab:results} and~\ref{tab:efficiency}.
+A small ViT can train from scratch on CIFAR-10 (78.6\% mean test accuracy).
+Our tests check correctness and gradient flow through self-attention.
+Tables~\ref{tab:results} and~\ref{tab:efficiency} show the patch-size
+accuracy and efficiency trade-off.
 
 \paragraph{What it does not support.}
-Our study do not test the paper's central claim that large-scale pre-training lets
-ViT match or beat CNNs, as models are trained from scratch. Moreover, without CNN 
-baseline, we also cannot say whether ViT is better or worse than a CNN on CIFAR-10.
-Finally, our results concern one dataset, one model size and one training
-schedule, and may not generalize to other experimental settings.
+We do not test the paper's large-scale pre-training claim or compare
+against a CNN. Results are limited to one dataset, model size and schedule.
 
 \paragraph{Threats to validity.}
-(i)~\emph{Confounded cause.} Changing the patch size changes the number of
-tokens and the compute per image at the same time ($4\times$ FLOPs), and
-also the input size of the patch projection. Therefore, we cannot isolate
-the individual contribution of finer spatial detail, longer sequences, or
-simply more computation per image to the higher performance of $p{=}4$ model.
-(ii)~\emph{Few seeds.} Three seeds are enough to see that the effect is
-large and consistent, but too few for a precise confidence interval.
-(iii)~\emph{Untuned settings.} Both configurations share one set of
-hyperparameters and a fixed budget of 30 epochs, which we did not tune for
-either; a different learning rate or a longer schedule could change the
-size of the gap.
-(iv)~\emph{Measurement details.} Profiling uses float32 and random inputs,
-while training uses mixed precision and real data, and cuDNN runs in
-non-deterministic mode, so timings and the last digits of accuracy can
-vary between runs.
+(i) Patch size changes spatial detail, token count, projection input size
+and FLOPs together, so we cannot isolate their individual effects.
+(ii) Three seeds show a consistent effect but do not give a precise
+confidence interval. (iii) Both models share untuned hyperparameters and
+30 epochs; a different schedule could change the gap. (iv) Profiling uses
+float32 and synthetic inputs, unlike mixed-precision training with real
+data; non-deterministic cuDNN also affects repeatability.
 
 \paragraph{Highest-value next experiment.}
 The next experiment is a small ResNet with about 1.2M parameters using the same data, optimizer, schedule, seeds and hardware. A second experiment would compare patch sizes at similar compute by increasing $D$ or depth for $p=8$.
 
 
+\filbreak
 \section{Team contributions}
 
 \label{sec:contributions}
@@ -822,103 +745,16 @@ Both members selected the paper, planned the ablation, divided the work and revi
 
 \section{Assistance and generative-AI disclosure}
 
-\begin{itemize}
-    \item \textbf{Jungwoo Hwang}
-    \begin{itemize}
-        \item ChatGPT: For pytorch/latex syntax, Grammar verifications,
-        model training and saving results, ablataion, plots and saving results.
-    \end{itemize}
-\end{itemize}
+\paragraph{Jungwoo Hwang.} ChatGPT: For PyTorch/LaTeX syntax, grammar
+verification, model training and saving results, ablation, plots and saving
+results.
+
+\paragraph{Irma Modzgvrishvili.} ChatGPT: For conceptual explanations,
+Python and PyTorch syntax clarification, LaTeX formatting, and grammar and
+wording improvements. I independently verified the implementation,
+calculations, and reported results.
 
 \clearpage
 \bibliographystyle{plainnat}
 \bibliography{references}
-\clearpage
-\appendix
-\section{Detailed claim map}
-\label{app:claimmap}
-\begin{table}[h]
-\centering
-\small
-\caption{Claims from \citet{dosovitskiy2021image} and how they are 
-covered in our project.}
-\label{tab:claims}
-\begin{tabular}{p{0.40\linewidth}p{0.17\linewidth}p{0.33\linewidth}}
-\toprule
-Claim from the paper & Status & Our evidence \\
-\midrule
-An image can be represented as a sequence of patch tokens and 
-processed by a standard Transformer (Eq.~1--4)
-  & Directly tested
-  & Full implementation, tensor shapes throughout the model 
-    (Sec.~2), 49 passing tests (Sec.~4) \\
-Patch embedding is a linear projection of flattened image patches
-  & Directly tested
-  & Equivalence test using an independent \texttt{Conv2d} 
-    implementation (Sec.~4) \\
-Smaller patches (more tokens) improve accuracy but increase 
-computational cost
-  & Directly tested (small scale)
-  & Comparison of patch sizes 4 and 8 using 3 random seeds 
-    (Sec.~5); FLOPs, training time and memory (Sec.~6) \\
-With large-scale pre-training, ViT achieves similar or better 
-results than CNNs
-  & Out of scope
-  & No pre-training; computational resources limited to one 
-    Colab GPU \\
-Without pre-training on medium-sized datasets, ViT performs 
-worse than CNNs
-  & Explained only
-  & No CNN baseline trained under the same experimental conditions \\
-\bottomrule
-\end{tabular}
-\end{table}
-\section{Classification head gradient}\label{app:headgradient}
-\emph{Step 2: Gradient through the classification head.}
-
-The classification head is a linear layer:
-
-\[
-\mathbf{s} = \mathbf{y}\mathbf{W}^{\top} + \mathbf{b},
-\qquad
-\mathbf{W}\in\mathbb{R}^{10\times D}.
-\]
-
-The gradient with respect to the weight matrix is:
-
-\[
-\frac{\partial\mathcal{L}}{\partial\mathbf{W}}
-= \mathbf{g}^{\top}\mathbf{y}
-\in\mathbb{R}^{10\times D}.
-\]
-
-This operation combines the gradients from all samples
-in the batch.
-
-The gradient passed back to the previous layer is:
-
-\[
-\frac{\partial\mathcal{L}}{\partial\mathbf{y}}
-= \mathbf{g}\mathbf{W}
-\in\mathbb{R}^{N\times D}.
-\]
-
-Since $\mathbf{y}$ represents the normalised class token,
-this gradient is passed directly to the class token.
-
-\section{Supplementary figures}
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.6\linewidth]{overfit.pdf}
-\caption{Tiny-batch overfit check (\texttt{python main.py sanity}): on 32
-fixed images, the training loss falls from 2.35 to 0.002 in 300 steps,
-showing that the full forward and backward pipeline can fit data.}
-\label{fig:overfit}
-\end{figure}
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.6\linewidth]{ablation_acc.pdf}
-\caption{Test accuracy for patch size 4 and 8 over three seeds.}
-\label{fig:ablation}
-\end{figure}
 \end{document}

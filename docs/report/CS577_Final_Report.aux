@@ -1,0 +1,97 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\citation{dosovitskiy2021image}
+\citation{he2016deep}
+\citation{vaswani2017attention}
+\citation{cordonnier2020relationship}
+\citation{dosovitskiy2021image}
+\citation{krizhevsky2009learning}
+\citation{paszke2019pytorch}
+\citation{loshchilov2019decoupled}
+\citation{huang2016deep}
+\citation{liu2023patchdropout}
+\@writefile{toc}{\contentsline {section}{\numberline {1}Problem, background, and claim map}{1}{section.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Our question and claim map.}{1}{section*.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{External assets and attribution.}{1}{section*.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2}Architecture and shape trace}{1}{section.2}\protected@file@percent }
+\newlabel{sec:architecture}{{2}{1}{Architecture and shape trace}{section.2}{}}
+\@writefile{toc}{\contentsline {paragraph}{Notation.}{1}{section*.3}\protected@file@percent }
+\citation{dosovitskiy2021image}
+\@writefile{toc}{\contentsline {paragraph}{Model components.}{2}{section*.4}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces ViT forward pass (first row left to right, second row right to left). Attention, MLP and stochastic depth are in \texttt  {attention.py}, \texttt  {mlp.py}, and \texttt  {stochastic\_depth.py}.}}{2}{figure.1}\protected@file@percent }
+\newlabel{fig:architecture}{{1}{2}{ViT forward pass (first row left to right, second row right to left). Attention, MLP and stochastic depth are in \texttt {attention.py}, \texttt {mlp.py}, and \texttt {stochastic\_depth.py}}{figure.1}{}}
+\@writefile{toc}{\contentsline {paragraph}{Equations and implementation.}{2}{section*.5}\protected@file@percent }
+\newlabel{eq:embed}{{1}{2}{Equations and implementation}{equation.1}{}}
+\newlabel{eq:msa}{{2}{2}{Equations and implementation}{equation.2}{}}
+\newlabel{eq:mlp}{{3}{2}{Equations and implementation}{equation.3}{}}
+\newlabel{eq:head}{{4}{2}{Equations and implementation}{equation.4}{}}
+\@writefile{toc}{\contentsline {paragraph}{End-to-end shape trace.}{2}{section*.6}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces Tensor shapes throughout the baseline model ($p{=}4$, $D{=}128$, $h{=}4$, $L{=}6$). Rows marked with $\ast $ represent operations inside each Transformer block.}}{2}{table.1}\protected@file@percent }
+\newlabel{tab:shape-trace}{{1}{2}{Tensor shapes throughout the baseline model ($p{=}4$, $D{=}128$, $h{=}4$, $L{=}6$). Rows marked with $\ast $ represent operations inside each Transformer block}{table.1}{}}
+\citation{loshchilov2019decoupled}
+\citation{huang2016deep}
+\@writefile{toc}{\contentsline {paragraph}{Assumptions.}{3}{section*.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {3}Training mechanism and focused gradient flow}{3}{section.3}\protected@file@percent }
+\newlabel{sec:training}{{3}{3}{Training mechanism and focused gradient flow}{section.3}{}}
+\@writefile{toc}{\contentsline {paragraph}{Objective.}{3}{section*.8}\protected@file@percent }
+\newlabel{eq:loss}{{5}{3}{Objective}{equation.5}{}}
+\@writefile{toc}{\contentsline {paragraph}{Optimization and initialization.}{3}{section*.9}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Normalization and regularization.}{3}{section*.10}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Focused gradient path: how patch tokens learn.}{3}{section*.11}\protected@file@percent }
+\newlabel{eq:dlogits}{{6}{3}{Focused gradient path: how patch tokens learn}{equation.6}{}}
+\newlabel{eq:dv}{{7}{4}{Focused gradient path: how patch tokens learn}{equation.7}{}}
+\newlabel{eq:dk}{{8}{4}{Focused gradient path: how patch tokens learn}{equation.8}{}}
+\@writefile{toc}{\contentsline {paragraph}{Evidence.}{4}{section*.12}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {4}Executable artifact and correctness evidence}{5}{section.4}\protected@file@percent }
+\newlabel{sec:artifact}{{4}{5}{Executable artifact and correctness evidence}{section.4}{}}
+\@writefile{toc}{\contentsline {paragraph}{Miniaturization.}{5}{section*.13}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Data.}{5}{section*.14}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Implementation boundaries.}{5}{section*.15}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Correctness and failure tests.}{5}{section*.16}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces Our 49 tests, grouped by kind of evidence. All pass on CPU.}}{5}{table.2}\protected@file@percent }
+\newlabel{tab:tests}{{2}{5}{Our 49 tests, grouped by kind of evidence. All pass on CPU}{table.2}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Tiny-batch overfit check (\texttt  {python main.py sanity}): on 32 fixed images, the training loss falls from 2.35 to 0.002 in 300 steps, showing that the full forward and backward pipeline can fit data.}}{5}{figure.2}\protected@file@percent }
+\newlabel{fig:overfit}{{2}{5}{Tiny-batch overfit check (\texttt {python main.py sanity}): on 32 fixed images, the training loss falls from 2.35 to 0.002 in 300 steps, showing that the full forward and backward pipeline can fit data}{figure.2}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {5}Experiments and controlled ablations}{6}{section.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Hypothesis and controlled setup.}{6}{section*.17}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Seeds, metrics and uncertainty.}{6}{section*.18}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces Patch-size ablation on CIFAR-10. Test accuracy is the mean $\pm $ standard deviation over 3 seeds (higher is better). Runtime is the mean wall-clock time of one 30-epoch training run on one NVIDIA L4.}}{6}{table.3}\protected@file@percent }
+\newlabel{tab:results}{{3}{6}{Patch-size ablation on CIFAR-10. Test accuracy is the mean $\pm $ standard deviation over 3 seeds (higher is better). Runtime is the mean wall-clock time of one 30-epoch training run on one NVIDIA L4}{table.3}{}}
+\@writefile{toc}{\contentsline {paragraph}{Results.}{6}{section*.19}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Test accuracy for patch size 4 and 8 over three seeds.}}{6}{figure.3}\protected@file@percent }
+\newlabel{fig:ablation}{{3}{6}{Test accuracy for patch size 4 and 8 over three seeds}{figure.3}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {6}Basic efficiency profile and reproducibility}{6}{section.6}\protected@file@percent }
+\newlabel{sec:efficiency}{{6}{6}{Basic efficiency profile and reproducibility}{section.6}{}}
+\@writefile{toc}{\contentsline {paragraph}{Protocol.}{6}{section*.20}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Utilisation proxy.}{7}{section*.21}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces Efficiency profile on one NVIDIA L4 (batch 128, 10 warm-up iterations, mean $\pm $ std over 5 runs of 20 iterations). Lower time and memory are better.}}{7}{table.4}\protected@file@percent }
+\newlabel{tab:efficiency}{{4}{7}{Efficiency profile on one NVIDIA L4 (batch 128, 10 warm-up iterations, mean $\pm $ std over 5 runs of 20 iterations). Lower time and memory are better}{table.4}{}}
+\@writefile{toc}{\contentsline {paragraph}{Results.}{7}{section*.22}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Reproducibility.}{7}{section*.23}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {7}Interpretation, limitations, and next experiment}{7}{section.7}\protected@file@percent }
+\newlabel{sec:limitations}{{7}{7}{Interpretation, limitations, and next experiment}{section.7}{}}
+\@writefile{toc}{\contentsline {paragraph}{What the evidence supports.}{7}{section*.24}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{What it does not support.}{7}{section*.25}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Threats to validity.}{7}{section*.26}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Highest-value next experiment.}{7}{section*.27}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {8}Team contributions}{8}{section.8}\protected@file@percent }
+\newlabel{sec:contributions}{{8}{8}{Team contributions}{section.8}{}}
+\@writefile{toc}{\contentsline {paragraph}{Irma Modzgvrishvili}{8}{section*.28}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Jungwoo Hwang}{8}{section*.29}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {9}Assistance and generative-AI disclosure}{8}{section.9}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Jungwoo Hwang.}{8}{section*.30}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Irma Modzgvrishvili.}{8}{section*.31}\protected@file@percent }
+\bibstyle{plainnat}
+\bibdata{references}
+\bibcite{cordonnier2020relationship}{{1}{2020}{{Cordonnier et~al.}}{{Cordonnier, Loukas, and Jaggi}}}
+\bibcite{dosovitskiy2021image}{{2}{2021}{{Dosovitskiy et~al.}}{{Dosovitskiy, Beyer, Kolesnikov, Weissenborn, Zhai, Unterthiner, Dehghani, Minderer, Heigold, Gelly, Uszkoreit, and Houlsby}}}
+\bibcite{he2016deep}{{3}{2016}{{He et~al.}}{{He, Zhang, Ren, and Sun}}}
+\bibcite{huang2016deep}{{4}{2016}{{Huang et~al.}}{{Huang, Sun, Liu, Sedra, and Weinberger}}}
+\bibcite{krizhevsky2009learning}{{5}{2009}{{Krizhevsky}}{{}}}
+\bibcite{liu2023patchdropout}{{6}{2023}{{Liu et~al.}}{{Liu, Matsoukas, Strand, Azizpour, and Smith}}}
+\bibcite{loshchilov2019decoupled}{{7}{2019}{{Loshchilov and Hutter}}{{}}}
+\bibcite{paszke2019pytorch}{{8}{2019}{{Paszke et~al.}}{{Paszke, Gross, Massa, Lerer, Bradbury, Chanan, Killeen, Lin, Gimelshein, Antiga, et~al.}}}
+\bibcite{vaswani2017attention}{{9}{2017}{{Vaswani et~al.}}{{Vaswani, Shazeer, Parmar, Uszkoreit, Jones, Gomez, Kaiser, and Polosukhin}}}
+\gdef \@abspage@last{9}
